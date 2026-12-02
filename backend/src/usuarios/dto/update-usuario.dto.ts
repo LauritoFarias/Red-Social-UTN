@@ -8,6 +8,8 @@ import {
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 
+import { IsValidBirthDate } from '../../common/validators/birth-date.validator';
+
 const trimValue = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 
@@ -36,7 +38,7 @@ export class UpdateUsuarioDto {
   username?: string;
 
   @IsOptional()
-  @IsDateString({}, { message: 'La fecha de nacimiento debe ser una fecha válida.' })
+  @IsValidBirthDate()
   fechaNacimiento?: string;
 
   @IsOptional()

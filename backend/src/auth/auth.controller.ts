@@ -19,6 +19,7 @@ import 'multer';
 import { AuthService } from './auth.service';
 import { CreateUsuarioDto } from '../usuarios/dto/create-usuario.dto';
 import { LoginAuthDto } from './dto/login-auth.dto';
+import { UpdatePerfilDto } from './dto/update-auth.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -119,7 +120,7 @@ export class AuthController {
   )
   async actualizarPerfil(
     @Headers('authorization') authHeader: string,
-    @Body() body: any,
+    @Body() body: UpdatePerfilDto,
     @UploadedFile() file?: Express.Multer.File,
   ) {
     if (!authHeader?.startsWith('Bearer ')) {

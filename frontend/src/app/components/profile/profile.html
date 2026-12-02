@@ -260,9 +260,9 @@
                     (change)="onDatePartChange('day', $event)"
                     (blur)="markBirthDateTouched()"
                     [class.input-error]="editForm.get('birthDate')?.invalid && editForm.get('birthDate')?.touched">
-                    <option value="" disabled>Día</option>
+                    <option value="" disabled [selected]="!selectedDay()">Día</option>
                     @for (d of availableDays(); track d) {
-                      <option [value]="d">{{ d }}</option>
+                      <option [value]="d" [selected]="d === selectedDay()">{{ d }}</option>
                     }
                   </select>
                 </div>
@@ -274,9 +274,9 @@
                     (change)="onDatePartChange('month', $event)"
                     (blur)="markBirthDateTouched()"
                     [class.input-error]="editForm.get('birthDate')?.invalid && editForm.get('birthDate')?.touched">
-                    <option value="" disabled>Mes</option>
+                    <option value="" disabled [selected]="!selectedMonth()">Mes</option>
                     @for (m of months; track m.value) {
-                      <option [value]="m.value">{{ m.label }}</option>
+                      <option [value]="m.value" [selected]="m.value === selectedMonth()">{{ m.label }}</option>
                     }
                   </select>
                 </div>
@@ -288,9 +288,9 @@
                     (change)="onDatePartChange('year', $event)"
                     (blur)="markBirthDateTouched()"
                     [class.input-error]="editForm.get('birthDate')?.invalid && editForm.get('birthDate')?.touched">
-                    <option value="" disabled>Año</option>
+                    <option value="" disabled [selected]="!selectedYear()">Año</option>
                     @for (y of years; track y) {
-                      <option [value]="y">{{ y }}</option>
+                      <option [value]="y" [selected]="y === selectedYear()">{{ y }}</option>
                     }
                   </select>
                 </div>

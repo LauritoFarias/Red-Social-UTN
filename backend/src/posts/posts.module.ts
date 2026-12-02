@@ -16,8 +16,6 @@ import {
     MongooseModule.forFeature([
       { name: Post.name, schema: PostSchema },
       { name: Comment.name, schema: CommentSchema },
-      { name: Post.name, schema: PostSchema },
-      { name: Comment.name, schema: CommentSchema },
       { name: LikeEvent.name, schema: LikeEventSchema },
     ]),
     AuthModule,

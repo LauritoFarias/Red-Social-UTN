@@ -89,16 +89,13 @@ export class Profile implements OnInit, OnDestroy {
   ultimosPosts = signal<PostItem[]>([]);
   totalPublicaciones = signal<number>(0);
 
-  // ID proveniente de /perfil/:id (null si se entra a /perfil)
   perfilRouteId = signal<string | null>(null);
   usuarioVisitado = signal<UsuarioSesion | null>(null);
 
-  // Usuario autenticado (para permisos y edición de perfil propio)
   usuarioActual = computed(() => this.authService.currentUser());
   currentUserId = computed(() => this.authService.currentUserId());
   esAdmin = this.authService.isAdmin;
 
-  // Define si estamos viendo nuestro propio perfil o el de un tercero
   esPerfilPropio = computed(() => {
     const routeId = this.perfilRouteId();
     return !routeId || routeId === this.currentUserId();
@@ -108,18 +105,15 @@ export class Profile implements OnInit, OnDestroy {
     this.esPerfilPropio() ? this.currentUserId() : (this.perfilRouteId() ?? ''),
   );
 
-  // Usuario que se renderiza en la tarjeta de perfil
   usuarioMostrado = computed<UsuarioSesion | null>(() =>
     this.esPerfilPropio() ? this.usuarioActual() : this.usuarioVisitado(),
   );
 
-  // Estado del Modal de Edición en 2 pasos (1: Formulario, 2: Confirmar cambio)
   campoEditando = signal<CampoEditable | null>(null);
   confirmandoCambio = signal<boolean>(false);
   guardandoCambio = signal<boolean>(false);
   errorEdicion = signal<string>('');
 
-  // Estado para selector de fecha (idéntico a Registro)
   readonly months = [
     { value: '01', label: 'Enero' },
     { value: '02', label: 'Febrero' },
@@ -148,10 +142,8 @@ export class Profile implements OnInit, OnDestroy {
     return Array.from({ length: daysInMonth }, (_, i) => String(i + 1).padStart(2, '0'));
   });
 
-  // Estado para imagen de perfil (idéntico a Registro)
   imagePreview = signal<string | null>(null);
 
-  // Formularios específicos según el campo
   editForm = this.fb.group(
     {
       valorTexto: [''],
@@ -166,7 +158,6 @@ export class Profile implements OnInit, OnDestroy {
     { validators: passwordMatchValidator },
   );
 
-  // Avatar del perfil que se está visualizando en la tarjeta
   avatarPerfilMostrado = computed(() => this.resolverAvatar(this.usuarioMostrado()));
 
   tituloModal = computed(() => {
@@ -258,7 +249,6 @@ export class Profile implements OnInit, OnDestroy {
       return;
     }
 
-    // Perfil de un tercero: trae datos públicos + registra la visita en el backend
     const cargaTercero$ = forkJoin({
       perfil: this.estadisticasService.getPerfilUsuario(targetId),
       posts: this.postsService.getPostsByUser(targetId, 3),

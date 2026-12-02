@@ -1,4 +1,9 @@
-import { Injectable, ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  ForbiddenException,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Post } from './entities/post.entity';
@@ -17,11 +22,20 @@ export class PostsService {
     @InjectModel(LikeEvent.name) private likeEventModel: Model<LikeEventDocument>,
   ) {}
 
+  private validarObjectId(id: string, etiqueta = 'publicación'): Types.ObjectId {
+    const cleanId = id?.trim();
+    if (!cleanId || !Types.ObjectId.isValid(cleanId)) {
+      throw new BadRequestException(`El identificador de ${etiqueta} no es válido.`);
+    }
+    return new Types.ObjectId(cleanId);
+  }
+
   async create(dto: CreatePostDto, userId: string, imagenUrl?: string) {
+    const userObjectId = this.validarObjectId(userId, 'usuario');
     const nuevoPost = new this.postModel({
       ...dto,
       imagenUrl,
-      autor: new Types.ObjectId(userId),
+      autor: userObjectId,
     });
     const guardado = await nuevoPost.save();
     return guardado.populate('autor', 'username nombre apellido imagenUrl fotoPerfil');
@@ -42,12 +56,9 @@ export class PostsService {
 
     const filter: Record<string, any> = { activo: true };
 
-    if (userId && Types.ObjectId.isValid(userId.trim())) {
-      const cleanUserId = userId.trim();
-      filter.$or = [
-        { autor: new Types.ObjectId(cleanUserId) },
-        { autor: cleanUserId },
-      ];
+    if (userId !== undefined && userId.trim() !== '') {
+      const userObjectId = this.validarObjectId(userId, 'usuario');
+      filter.$or = [{ autor: userObjectId }, { autor: userId.trim() }];
     }
 
     const [data, total] = await Promise.all([
@@ -74,37 +85,69 @@ export class PostsService {
   }
 
   async toggleLike(postId: string, userId: string) {
-    const post = await this.postModel.findOne({ _id: postId, activo: true });
+    const postObjectId = this.validarObjectId(postId);
+    const userObjectId = this.validarObjectId(userId, 'usuario');
+
+    const post = await this.postModel.findOne({ _id: postObjectId, activo: true });
     if (!post) throw new NotFoundException('Publicación no encontrada');
 
-    const postObjectId = new Types.ObjectId(postId);
-    const userObjectId = new Types.ObjectId(userId);
     const hasLiked = post.likes.some((id) => id.equals(userObjectId));
 
-    const update = hasLiked
-      ? { $pull: { likes: userObjectId }, $inc: { likesCount: -1 } }
-      : { $addToSet: { likes: userObjectId }, $inc: { likesCount: 1 } };
-
     if (hasLiked) {
-      await this.likeEventModel.deleteOne({
-        postId: postObjectId,
-        usuarioId: userObjectId,
-      });
-    } else {
+      return this.removeLike(postId, userId);
+    }
+
+    const updated = await this.postModel
+      .findOneAndUpdate(
+        { _id: postObjectId, activo: true, likes: { $ne: userObjectId } },
+        { $addToSet: { likes: userObjectId }, $inc: { likesCount: 1 } },
+        { new: true },
+      )
+      .populate('autor', 'username nombre apellido imagenUrl fotoPerfil')
+      .lean();
+
+    if (updated) {
       await this.likeEventModel.create({
         postId: postObjectId,
         usuarioId: userObjectId,
       });
+      return updated;
     }
 
-    return this.postModel
-      .findByIdAndUpdate(postId, update, { new: true })
+    return this.findOne(postId);
+  }
+
+  async removeLike(postId: string, userId: string) {
+    const postObjectId = this.validarObjectId(postId);
+    const userObjectId = this.validarObjectId(userId, 'usuario');
+
+    const existe = await this.postModel.exists({ _id: postObjectId, activo: true });
+    if (!existe) throw new NotFoundException('Publicación no encontrada');
+
+    const updated = await this.postModel
+      .findOneAndUpdate(
+        { _id: postObjectId, activo: true, likes: userObjectId },
+        { $pull: { likes: userObjectId }, $inc: { likesCount: -1 } },
+        { new: true },
+      )
       .populate('autor', 'username nombre apellido imagenUrl fotoPerfil')
       .lean();
+
+    if (updated) {
+      await this.likeEventModel.deleteOne({
+        postId: postObjectId,
+        usuarioId: userObjectId,
+      });
+      return updated;
+    }
+
+    // Si no tenía me gusta, devuelve el post intacto sin dejar likesCount en negativo
+    return this.findOne(postId);
   }
 
   async remove(postId: string, userId: string, isAdmin = false) {
-    const post = await this.postModel.findOne({ _id: postId, activo: true });
+    const postObjectId = this.validarObjectId(postId);
+    const post = await this.postModel.findOne({ _id: postObjectId, activo: true });
     if (!post) throw new NotFoundException('Publicación no encontrada');
 
     if (post.autor.toString() !== userId && !isAdmin) {
@@ -113,12 +156,13 @@ export class PostsService {
 
     post.activo = false;
     await post.save();
-    return { deleted: true, postId };
+    return { deleted: true, postId: post._id.toString() };
   }
 
   async getComments(postId: string, page = 1, limit = 10) {
+    const postObjectId = this.validarObjectId(postId);
     const skip = (page - 1) * limit;
-    const filter = { postId: new Types.ObjectId(postId), activo: true };
+    const filter = { postId: postObjectId, activo: true };
 
     const [data, total] = await Promise.all([
       this.commentModel
@@ -145,22 +189,26 @@ export class PostsService {
   }
 
   async addComment(postId: string, userId: string, texto: string) {
-    const post = await this.postModel.findOne({ _id: postId, activo: true });
+    const postObjectId = this.validarObjectId(postId);
+    const userObjectId = this.validarObjectId(userId, 'usuario');
+
+    const post = await this.postModel.findOne({ _id: postObjectId, activo: true });
     if (!post) throw new NotFoundException('Publicación no encontrada');
 
     const comment = await this.commentModel.create({
-      postId: new Types.ObjectId(postId),
-      autor: new Types.ObjectId(userId),
+      postId: postObjectId,
+      autor: userObjectId,
       texto: texto.trim(),
     });
 
-    await this.postModel.findByIdAndUpdate(postId, { $inc: { commentsCount: 1 } });
+    await this.postModel.findByIdAndUpdate(postObjectId, { $inc: { commentsCount: 1 } });
 
     return comment.populate('autor', 'username nombre apellido imagenUrl fotoPerfil');
   }
 
   async updateComment(commentId: string, userId: string, texto: string) {
-    const comment = await this.commentModel.findOne({ _id: commentId, activo: true });
+    const commentObjectId = this.validarObjectId(commentId, 'comentario');
+    const comment = await this.commentModel.findOne({ _id: commentObjectId, activo: true });
     if (!comment) throw new NotFoundException('Comentario no encontrado');
 
     if (comment.autor.toString() !== userId) {
@@ -175,17 +223,11 @@ export class PostsService {
   }
 
   async findOne(postId: string) {
-    const cleanId = postId.trim();
-
-    if (!Types.ObjectId.isValid(cleanId)) {
-      throw new NotFoundException('ID de publicación inválido');
-    }
-
-    const objectId = new Types.ObjectId(cleanId);
+    const objectId = this.validarObjectId(postId);
 
     const post = await this.postModel
       .findOne({
-        $or: [{ _id: objectId }, { _id: cleanId as any }],
+        $or: [{ _id: objectId }, { _id: postId.trim() as any }],
         activo: { $ne: false },
       })
       .populate('autor', 'username nombre apellido imagenUrl fotoPerfil')
@@ -193,7 +235,7 @@ export class PostsService {
       .exec();
 
     if (!post) {
-      throw new NotFoundException(`No se encontró en la base el post con ID ${cleanId}`);
+      throw new NotFoundException(`No se encontró en la base el post con ID ${postId.trim()}`);
     }
 
     return post;
