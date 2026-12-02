@@ -15,8 +15,6 @@ import {
     MongooseModule.forFeature([
       { name: Usuario.name, schema: UsuarioSchema },
       { name: Post.name, schema: PostSchema },
-      { name: Usuario.name, schema: UsuarioSchema },
-      { name: Post.name, schema: PostSchema },
       { name: PerfilVisita.name, schema: PerfilVisitaSchema },
     ]),
     AuthModule,

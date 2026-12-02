@@ -70,10 +70,9 @@ export class EstadisticasService {
     return params;
   }
 
-  getPerfilUsuario(usuarioId: string): Observable<{ usuario: UsuarioSesion }> {
+  getPerfilUsuario(id: string) {
     return this.http.get<{ usuario: UsuarioSesion }>(
-      `${this.apiUrl}/profile/${usuarioId}`,
-      { headers: this.getAuthHeaders() },
+      `${this.apiUrl}/perfil/${id}`,
     );
   }
 

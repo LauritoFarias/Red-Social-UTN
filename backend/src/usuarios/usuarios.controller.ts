@@ -31,11 +31,6 @@ export class UsuariosController {
     private readonly jwtService: JwtService,
   ) {}
 
-  @Post()
-  create(@Body() createUsuarioDto: CreateUsuarioDto) {
-    return this.usuariosService.create(createUsuarioDto);
-  }
-
   @Get()
   @UseGuards(AuthGuard, AdminGuard)
   findAll() {
@@ -81,7 +76,6 @@ export class UsuariosController {
           await this.usuariosService.registrarVisitaPerfil(id, payload.sub);
         }
       } catch {
-        // Si el token es inválido/expirado, no bloquea la vista pública
       }
     }
 
