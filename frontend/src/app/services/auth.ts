@@ -9,6 +9,8 @@ import { ToastService } from './toast';
 export const TIEMPO_AVISO_MS = 60 * 1000;
 export const TIEMPO_GRACIA_SEGUNDOS = 30;
 
+const CLOCK_OFFSET_KEY = 'server_clock_offset';
+
 export interface UsuarioSesion {
   _id: string;
   nombre: string;
@@ -27,6 +29,7 @@ export interface UsuarioSesion {
 export interface LoginResponse {
   access_token: string;
   usuario: UsuarioSesion;
+  serverTime?: number;
 }
 
 @Injectable({
@@ -36,6 +39,7 @@ export class AuthService {
   private http = inject(HttpClient);
   private router = inject(Router);
   private platformId = inject(PLATFORM_ID);
+  private toastService = inject(ToastService);
   private apiUrl = `${environment.apiUrl}/auth`;
 
   private warningTimeoutId: ReturnType<typeof setTimeout> | null = null;
@@ -49,18 +53,14 @@ export class AuthService {
   currentUser = signal<UsuarioSesion | null>(this.obtenerUsuarioGuardado());
   currentUserId = computed(() => this.currentUser()?._id ?? '');
   isAuthenticated = computed(() => !!this.currentUser() && !!this.getToken());
-
   readonly isAdmin = computed(() => this.currentUser()?.perfil === 'administrador');
 
   mostrarModalExpiracion = signal<boolean>(false);
   segundosRestantes = signal<number>(TIEMPO_GRACIA_SEGUNDOS);
   refrescandoToken = signal<boolean>(false);
 
-  private toastService = inject(ToastService);
-
   constructor() {
     if (this.isBrowser) {
-      // Al volver a la pestaña o ventana, sincroniza de inmediato contra Date.now()
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') {
           this.actualizarEstadoSesion();
@@ -71,7 +71,23 @@ export class AuthService {
         this.actualizarEstadoSesion();
       });
 
-      // Si ya había un token guardado al recargar la página (F5), retoma el temporizador real
+      window.addEventListener('storage', (event) => {
+        if (event.key === 'token') {
+          if (event.newValue) {
+            this.currentUser.set(this.obtenerUsuarioGuardado());
+            this.iniciarTemporizadorSesion();
+          } else {
+            this.detenerTemporizadores();
+            this.currentUser.set(null);
+            if (this.router.url !== '/login') {
+              this.router.navigate(['/login']);
+            }
+          }
+        } else if (event.key === CLOCK_OFFSET_KEY && this.getToken()) {
+          this.actualizarEstadoSesion();
+        }
+      });
+
       if (this.getToken()) {
         this.iniciarTemporizadorSesion();
       }
@@ -103,8 +119,8 @@ export class AuthService {
     if (!this.isBrowser || this.refrescandoToken()) return;
 
     const token = this.getToken();
-    if (!token || (this.expiracionTimestamp && Date.now() >= this.expiracionTimestamp)) {
-      this.logout();
+    if (!token) {
+      this.logout('expirada');
       return;
     }
 
@@ -118,22 +134,28 @@ export class AuthService {
       },
       error: () => {
         this.refrescandoToken.set(false);
-        this.logout();
+        this.logout('expirada');
       },
     });
   }
 
   logout(motivo: 'manual' | 'expirada' = 'manual'): void {
+    const habiaSesion = !!this.getToken() || !!this.currentUser();
+
     this.detenerTemporizadores();
     this.limpiarSesion();
 
-    if (motivo === 'manual') {
-      this.toastService.show('Sesión cerrada exitosamente', 'success');
-    } else {
-      this.toastService.show('Tu sesión expiró. Volvé a iniciar sesión.', 'info');
+    if (habiaSesion) {
+      if (motivo === 'manual') {
+        this.toastService.show('Sesión cerrada exitosamente', 'success');
+      } else {
+        this.toastService.show('Tu sesión expiró. Volvé a iniciar sesión.', 'info');
+      }
     }
 
-    this.router.navigate(['/login']);
+    if (this.router.url !== '/login') {
+      this.router.navigate(['/login']);
+    }
   }
 
   getToken(): string | null {
@@ -155,7 +177,11 @@ export class AuthService {
     const headers = new HttpHeaders().set('Authorization', `Bearer ${token}`);
 
     return this.http
-      .get<{ valido: boolean; usuario: UsuarioSesion }>(`${this.apiUrl}/me`, { headers })
+      .get<{
+        valido: boolean;
+        usuario: UsuarioSesion;
+        serverTime?: number;
+      }>(`${this.apiUrl}/me`, { headers })
       .pipe(
         tap((res) => {
           if (res.usuario) {
@@ -165,10 +191,8 @@ export class AuthService {
             }
             this.currentUser.set(res.usuario);
             localStorage.setItem('usuario', JSON.stringify(res.usuario));
-
-            if (!this.expiracionTimestamp) {
-              this.iniciarTemporizadorSesion();
-            }
+            this.guardarClockOffset(res.serverTime);
+            this.iniciarTemporizadorSesion();
           }
         }),
         map((res) => res.valido && res.usuario?.activo !== false),
@@ -197,21 +221,20 @@ export class AuthService {
     if (!this.isBrowser) return;
     this.detenerTemporizadores();
 
-    this.expiracionTimestamp = this.obtenerExpiracionToken(this.getToken());
+    const expMs = this.obtenerExpiracionToken(this.getToken());
+    if (!expMs) return;
+
+    this.expiracionTimestamp = expMs;
     this.actualizarEstadoSesion();
   }
 
-  /**
-   * Evalúa el estado real de la sesión comparando contra Date.now().
-   * Funciona de forma exacta incluso si el navegador pausó los timers en segundo plano.
-   */
   private actualizarEstadoSesion(): void {
     if (!this.isBrowser || !this.expiracionTimestamp) return;
 
-    const restanteMs = this.expiracionTimestamp - Date.now();
+    const restanteMs = this.expiracionTimestamp - this.ahoraServidor();
 
     if (restanteMs <= 0) {
-      this.logout();
+      this.detenerTemporizadores();
       return;
     }
 
@@ -227,7 +250,6 @@ export class AuthService {
       this.mostrarModalExpiracion.set(true);
 
       if (!this.countdownIntervalId) {
-        // 500ms evita saltos visuales si un tick se retrasa unos milisegundos
         this.countdownIntervalId = setInterval(() => {
           this.actualizarEstadoSesion();
         }, 500);
@@ -251,29 +273,41 @@ export class AuthService {
     }
   }
 
-  /**
-   * Extrae la fecha exacta de expiración (claim "exp") del JWT.
-   * Si el token no tiene "exp", usa el tiempo configurado por constantes.
-   */
-  private obtenerExpiracionToken(token: string | null): number {
-    const fallback = Date.now() + TIEMPO_AVISO_MS + TIEMPO_GRACIA_SEGUNDOS * 1000;
-    if (!token) return fallback;
+  private getClockOffset(): number {
+    if (!this.isBrowser) return 0;
+    const raw = Number(localStorage.getItem(CLOCK_OFFSET_KEY));
+    return Number.isFinite(raw) ? raw : 0;
+  }
+
+  private guardarClockOffset(serverTime?: number): void {
+    if (!this.isBrowser || typeof serverTime !== 'number') return;
+    const offset = serverTime - Date.now();
+    localStorage.setItem(CLOCK_OFFSET_KEY, String(offset));
+  }
+
+  private ahoraServidor(): number {
+    return Date.now() + this.getClockOffset();
+  }
+
+  private obtenerExpiracionToken(token: string | null): number | null {
+    if (!token) return null;
 
     try {
       const payloadBase64 = token.split('.')[1];
-      if (!payloadBase64) return fallback;
+      if (!payloadBase64) return null;
 
       const base64 = payloadBase64.replace(/-/g, '+').replace(/_/g, '/');
-      const payload = JSON.parse(atob(base64));
+      const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+      const payload = JSON.parse(atob(padded));
 
       if (typeof payload.exp === 'number') {
         return payload.exp * 1000;
       }
     } catch {
-      // Respaldo si el token no es un JWT estándar
+      return null;
     }
 
-    return fallback;
+    return null;
   }
 
   private detenerTemporizadores(): void {
@@ -293,6 +327,7 @@ export class AuthService {
     if (this.isBrowser) {
       localStorage.setItem('token', res.access_token);
       localStorage.setItem('usuario', JSON.stringify(res.usuario));
+      this.guardarClockOffset(res.serverTime);
     }
     this.currentUser.set(res.usuario);
     this.iniciarTemporizadorSesion();
@@ -302,6 +337,7 @@ export class AuthService {
     if (this.isBrowser) {
       localStorage.removeItem('token');
       localStorage.removeItem('usuario');
+      localStorage.removeItem(CLOCK_OFFSET_KEY);
     }
     this.currentUser.set(null);
   }

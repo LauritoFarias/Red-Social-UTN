@@ -1,16 +1,13 @@
 @if (paginaLista()) {
-  <!-- HEADER STICKY COMPARTIDO -->
   <app-header
     [mostrarPublicar]="true"
     (publicarClick)="abrirModalCrear()"
     (logoClickEnFeed)="irAlInicioFeed()"
   />
 
-  <!-- CONTENIDO PRINCIPAL DEL FEED -->
   <main class="feed-page">
     <section class="feed-container">
 
-      <!-- CAJA RÁPIDA PARA ABRIR EL MODAL DE CREAR PUBLICACIÓN -->
       <div class="create-post-prompt" (click)="abrirModalCrear()">
         <img
           appAvatarHover
@@ -26,7 +23,6 @@
         </button>
       </div>
 
-      <!-- CONTROLES Y ORDENAMIENTO -->
       <div class="feed-header-bar">
         <h1>Publicaciones</h1>
 
@@ -48,7 +44,6 @@
         </div>
       </div>
 
-      <!-- LISTADO DE PUBLICACIONES -->
       @if (cargando()) {
         <div class="feed-status-card">
           <div class="retro-spinner sm"></div>
@@ -74,7 +69,6 @@
           }
         </div>
 
-        <!-- CENTINELA Y ESTADO DEL SCROLL INFINITO -->
         @if (hayMas()) {
           <div #scrollSentinel class="scroll-sentinel" aria-hidden="true">
             @if (cargandoMas()) {
@@ -93,7 +87,6 @@
   </main>
 }
 
-<!-- MODAL DE NUEVA PUBLICACIÓN CON BACKDROP SOMBREADO -->
 @if (modalCrearAbierto()) {
   <div class="modal-backdrop" (click)="cerrarModalCrear()">
     <div class="modal-card" (click)="$event.stopPropagation()">

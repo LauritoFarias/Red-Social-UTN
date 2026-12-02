@@ -23,7 +23,6 @@
     }
   }
 
-  // Contenido principal
   .brand-content {
     width: 100%;
     max-width: 720px;
@@ -32,8 +31,6 @@
     justify-content: center;
   }
 
-  // Galería de tres imágenes
-  // Galería de tres imágenes (disposición irregular y superpuesta)
   .brand-gallery {
     position: relative;
     width: 100%;
@@ -48,7 +45,6 @@
     object-fit: contain;
     transition: transform 0.3s ease, z-index 0.1s ease;
 
-    // EXCEPCIÓN SOLICITADA: Únicamente estas tres fotos conservan sombreado (drop-shadow)
     filter: drop-shadow(0 8px 16px rgba(15, 23, 42, 0.15));
 
     -webkit-mask-image: radial-gradient(
@@ -71,7 +67,6 @@
     }
   }
 
-  // Imagen izquierda
   .image-one {
     width: 240px;
     height: 360px;
@@ -81,7 +76,6 @@
     z-index: 2;
   }
 
-  // Imagen superior derecha (se superpone por detrás con image-one)
   .image-two {
     width: 340px;
     height: 210px;
@@ -91,7 +85,6 @@
     z-index: 1;
   }
 
-  // Imagen inferior central (se superpone por delante con ambas)
   .image-three {
     width: 290px;
     height: 240px;
@@ -109,10 +102,6 @@
     font-size: clamp(2rem, 3vw, 2.8rem);
   }
 }
-
-/* =========================================================
-   LOGIN - SEPARACIÓN DE BOTONES
-   ========================================================= */
 
 /* =========================================================
    LOGIN - SEPARACIÓN DE BOTONES Y ACCESOS RÁPIDOS
@@ -177,10 +166,6 @@
     font-size: 0.9rem;
   }
 }
-
-/* =========================================================
-   RESPONSIVE
-   ========================================================= */
 
 @media (max-width: 960px) {
   .brand-panel {

@@ -129,21 +129,16 @@ export class AuthService {
       perfil: usuario.perfil,
     };
 
+    const access_token = await this.jwtService.signAsync(payload);
+    const decoded = this.jwtService.decode(access_token) as { exp?: number } | null;
     const { password, ...usuarioSinPassword } = usuario.toObject();
 
     return {
-      access_token: await this.jwtService.signAsync(payload),
+      access_token,
+      expiresAt: decoded?.exp ? decoded.exp * 1000 : undefined,
+      serverTime: Date.now(),
       usuario: usuarioSinPassword,
     };
-  }
-
-  setTokenCookie(res: Response, token: string) {
-    res.cookie('token', token, {
-      httpOnly: true,
-      sameSite: 'strict',
-      secure: false,
-      maxAge: 1000 * 60 * 15,
-    });
   }
 
   async refreshToken(userId: string) {

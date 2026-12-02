@@ -1,5 +1,4 @@
 <article class="post-card" [class.is-detail]="modoDetalle()">
-  <!-- CABECERA DEL POST -->
   <header class="post-header">
     <div class="autor-info">
       <a
@@ -23,7 +22,6 @@
           </a>
         </div>
 
-        <!-- Fecha como enlace subrayable estilo Facebook -->
         <a
           [routerLink]="['/post', post()._id]"
           class="fecha-link"
@@ -48,7 +46,6 @@
     </div>
   </header>
 
-  <!-- CUERPO DEL POST (Soporta con o sin imagen) -->
   <div class="post-body">
     <h3 class="post-title">{{ post().titulo }}</h3>
     <p class="post-desc">{{ post().descripcion }}</p>
@@ -65,7 +62,6 @@
     }
   </div>
 
-  <!-- PIE DEL POST (ACCIONES: solo Me gusta y Comentarios) -->
   <footer class="post-footer">
     <div class="footer-left">
       <button
@@ -93,10 +89,8 @@
     </div>
   </footer>
 
-  <!-- CAJA DESPLEGABLE DE COMENTARIOS (Carga de 10 en 10) -->
   @if (comentariosAbiertos()) {
     <section class="comments-section">
-      <!-- Formulario para escribir un nuevo comentario -->
       <div class="comment-composer">
         <textarea
           rows="2"
@@ -114,7 +108,6 @@
         </button>
       </div>
 
-      <!-- Lista ordenada de comentarios -->
       <div class="comments-list">
         @for (comentario of comentarios(); track comentario._id) {
           <div class="comment-item">
@@ -197,7 +190,6 @@
         <div class="comments-loading">Cargando comentarios...</div>
       }
 
-      <!-- Botón "Cargar más" que trae los siguientes 10 sin borrar los anteriores -->
       @if (hayMasComentarios() && !cargandoComentarios()) {
         <button
           type="button"

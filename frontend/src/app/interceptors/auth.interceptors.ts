@@ -16,7 +16,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     catchError((error: HttpErrorResponse) => {
       const esRutaLogin = req.url.includes('/auth/login');
       if (error.status === 401 && !esRutaLogin) {
-        authService.logout();
+        authService.logout('expirada');
       }
       return throwError(() => error);
     }),

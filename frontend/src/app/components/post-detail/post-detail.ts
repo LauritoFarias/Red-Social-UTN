@@ -24,7 +24,6 @@ export class PostDetail implements OnInit {
   post = signal<PostItem | null>(null);
   errorNoEncontrado = signal<boolean>(false);
 
-  // Estado del usuario y menú del header
   usuarioActual = computed(() => this.authService.currentUser());
   currentUserId = computed(() => this.authService.currentUserId());
   esAdmin = computed(() => this.authService.currentUser()?.perfil === 'admin');
@@ -59,7 +58,6 @@ export class PostDetail implements OnInit {
       next: async (postData) => {
         this.post.set(postData);
 
-        // Solo precargamos la imagen del post si la publicación tiene imagen
         const urlsAPrecargar = [
           this.avatarUsuarioActual(),
           postData.autor?.imagenUrl || postData.autor?.fotoPerfil || '',
@@ -68,7 +66,6 @@ export class PostDetail implements OnInit {
 
         await this.precargarImagenes(urlsAPrecargar);
 
-        // Garantizamos al menos 600ms de spinner suave
         const restante = Math.max(0, 600 - (Date.now() - inicio));
         setTimeout(() => this.paginaLista.set(true), restante);
       },
@@ -94,7 +91,7 @@ export class PostDetail implements OnInit {
     return Promise.all(promesas).then(() => undefined);
   }
 
-  // ================= ACCIONES DE LA PUBLICACIÓN =================
+
 
   manejarLike(postId: string): void {
     this.postsService.toggleLike(postId).subscribe({
@@ -116,7 +113,7 @@ export class PostDetail implements OnInit {
     });
   }
 
-  // ================= MENÚ DE USUARIO (HEADER) =================
+
 
   toggleMenuUsuario(event: Event): void {
     event.stopPropagation();

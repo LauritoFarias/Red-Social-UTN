@@ -69,12 +69,18 @@ export class AuthController {
     try {
       const payload = await this.jwtService.verifyAsync(token);
       const usuario = await this.authService.getPerfil(payload.sub);
-      return { valido: true, payload, usuario };
+      return {
+        valido: true,
+        payload,
+        usuario,
+        expiresAt: payload?.exp ? payload.exp * 1000 : undefined,
+        serverTime: Date.now(),
+      };
     } catch {
       throw new UnauthorizedException('Token inválido o expirado.');
     }
   }
-
+  
   @Get('autorizar')
   async autorizar(@Headers('authorization') authHeader: string) {
     return this.verificarToken(authHeader);

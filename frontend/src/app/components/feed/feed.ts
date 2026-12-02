@@ -211,8 +211,6 @@ export class Feed implements OnInit {
     this.cargarPublicaciones();
   }
 
-  // ================= MODAL DE NUEVA PUBLICACIÓN =================
-
   abrirModalCrear(): void {
     this.errorCreacion.set('');
     this.modalCrearAbierto.set(true);

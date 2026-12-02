@@ -32,7 +32,6 @@ export class ImagenAmpliableDirective implements OnDestroy {
     const alt = this.el.nativeElement.alt || 'Imagen ampliada';
     if (!src) return;
 
-    // Fondo oscurecido
     const backdrop = this.renderer.createElement('div');
     this.aplicarEstilos(backdrop, {
       position: 'fixed',
@@ -47,7 +46,6 @@ export class ImagenAmpliableDirective implements OnDestroy {
       cursor: 'zoom-out',
     });
 
-    // Contenedor relativo para ubicar el botón cerrar
     const contenedor = this.renderer.createElement('div');
     this.aplicarEstilos(contenedor, {
       position: 'relative',
@@ -57,7 +55,6 @@ export class ImagenAmpliableDirective implements OnDestroy {
       cursor: 'default',
     });
 
-    // Imagen en tamaño original o limitada al 70% de la pantalla
     const img = this.renderer.createElement('img');
     this.renderer.setAttribute(img, 'src', src);
     this.renderer.setAttribute(img, 'alt', alt);
@@ -74,7 +71,6 @@ export class ImagenAmpliableDirective implements OnDestroy {
       backgroundColor: '#0f172a',
     });
 
-    // Botón cerrar
     const btnCerrar = this.renderer.createElement('button');
     this.renderer.setAttribute(btnCerrar, 'type', 'button');
     this.renderer.setAttribute(btnCerrar, 'aria-label', 'Cerrar imagen');
